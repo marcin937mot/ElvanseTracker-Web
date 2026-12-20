@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172554"><meta name="description" content="Prywatny dziennik obserwacji działania leków.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Tracker działania leku</title>
+<style>
+:root{--bg:#f3f5fa;--card:#fff;--ink:#172033;--muted:#667085;--blue:#2446a6;--line:#e5e9f2;--green:#087e5b;--amber:#9a5b00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#172554;color:white;padding:22px 18px 18px}header h1{font-size:22px;margin:0 0 5px}header p{margin:0;color:#dbe5ff;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px 14px 40px}.tabs{display:flex;gap:8px;margin:0 0 14px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}
+.tabs button{flex:1;border:1px solid var(--line);background:white;border-radius:12px;padding:11px 6px;font-weight:650;color:var(--muted)}
+.tabs button.active{background:var(--blue);color:white;border-color:var(--blue)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 13px;box-shadow:0 2px 8px #15234a08}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:flex;flex-direction:column;gap:5px;margin:0 0 10px}
+label{font-size:13px;color:var(--muted);font-weight:600}input,select,textarea{font:inherit;border:1px solid #d5dbea;border-radius:10px;padding:11px;background:white;color:var(--ink);width:100%}
+button{font:inherit;cursor:pointer}.primary,.secondary,.danger,.event{border:0;border-radius:11px;padding:12px 13px;font-weight:650}
+.primary{background:var(--blue);color:white;width:100%}.secondary{background:#edf1fc;color:#203b8b}.danger{background:#fff0f0;color:#a32929}.event{background:#edf7f3;color:#086447;width:100%;margin:4px 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.muted{color:var(--muted);font-size:13px}.big{font-size:28px;font-weight:750;letter-spacing:-.5px}.pill{display:inline-block;border-radius:99px;background:#eef2ff;color:#29449a;padding:5px 9px;font-size:12px;font-weight:700}
+.notice{background:#fff8e8;border:1px solid #f3dfae;border-radius:12px;padding:12px;font-size:13px;color:#694600;line-height:1.45}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}.eventlist{display:grid;gap:8px}.eventitem{padding:10px;border:1px solid var(--line);border-radius:10px;display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.hidden{display:none!important}.statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.stat{background:#f7f8fc;border-radius:12px;padding:12px}.stat strong{display:block;font-size:22px}.historyitem{border-top:1px solid var(--line);padding:12px 0}.historyitem:first-child{border-top:0}
+footer{font-size:12px;color:var(--muted);text-align:center;padding:10px}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.big{font-size:24px}}
+</style>
+</head>
+<body>
+<header><h1>Tracker działania leku</h1><p>Prywatny dziennik obserwacji • dane zapisują się na tym urządzeniu</p></header>
+<main>
+<nav class="tabs"><button class="active" data-tab="today">Dzisiaj</button><button data-tab="history">Historia</button><button data-tab="stats">Statystyki</button></nav>
+<section id="today">
+<div class="card">
+ <div class="row"><h2>Nowy dzień obserwacji</h2><span class="pill" id="todayDate"></span></div>
+ <div class="grid">
+  <div class="field"><label for="dose70">Dawka poranna – 70 mg (godzina)</label><input id="dose70" type="time"></div>
+  <div class="field"><label for="dose20">Dawka dodatkowa – 20 mg (godzina)</label><input id="dose20" type="time"></div>
+ </div>
+ <div class="field"><label for="mood">Samopoczucie / uwagi (opcjonalnie)</label><textarea id="mood" rows="2" placeholder="Np. sen, jedzenie, stres, koncentracja…"></textarea></div>
+ <button class="primary" id="startDay">Zapisz / aktualizuj dzień</button>
+</div>
+<div class="card">
+ <h2>Rejestruj przebieg działania</h2>
+ <p class="muted">Wybierz dawkę, której działanie obserwujesz. Przyciski zapisują aktualną godzinę; możesz też poprawić ją ręcznie.</p>
+ <div class="field"><label for="whichDose">Obserwowana dawka</label><select id="whichDose"><option value="70">Poranna – 70 mg</option><option value="20">Dodatkowa – 20 mg</option></select></div>
+ <div class="actions">
+  <button class="event" data-event="start">▶ Początek działania</button>
+  <button class="event" data-event="peak">✦ Najsilniejsze działanie</button>
+  <button class="event" data-event="wane">↘ Zaczyna słabnąć</button>
+  <button class="event" data-event="end">■ Koniec odczuwalnego działania</button>
+ </div>
+ <div id="eventList" class="eventlist" style="margin-top:12px"></div>
+</div>
+<div class="card">
+ <h2>Szacunkowa obserwacja</h2>
+ <div class="statgrid">
+  <div class="stat"><span class="muted">Czas od początku do końca</span><strong id="duration">—</strong></div>
+  <div class="stat"><span class="muted">Słabnięcie → koniec</span><strong id="waneDuration">—</strong></div>
+ </div>
+ <p id="reminder" class="muted" style="margin:12px 0 0">Po zapisaniu początku i końca pojawi się orientacyjny punkt 45 minut przed przewidywanym końcem.</p>
+</div>
+<div class="card">
+ <h2>Przypomnienia o uzupełnieniu danych</h2>
+ <div class="field"><label for="reminderInterval">Przypominaj co</label><select id="reminderInterval"><option value="30">30 minut</option><option value="45">45 minut</option><option value="60" selected>60 minut</option><option value="90">90 minut</option></select></div>
+ <div class="row" style="margin:8px 0 12px"><span><strong>Przypomnienia</strong><div class="muted">Działają, gdy tracker pozostaje otwarty.</div></span><input id="reminderEnabled" type="checkbox" style="width:24px;height:24px"></div>
+ <button class="secondary" id="enableNotifications">Włącz powiadomienia na tym urządzeniu</button>
+ <p class="muted" id="reminderStatus" style="margin:10px 0 0">Przypomnienia wyłączone.</p>
+</div>
+<div class="notice"><strong>Ważne:</strong> to dziennik obserwacji, nie kalkulator dawkowania. Wyliczony punkt 45 minut przed przewidywanym końcem nie jest zaleceniem przyjęcia kolejnej tabletki. Termin i sposób stosowania dawki dodatkowej potwierdź z psychiatrą. Odczuwalne słabnięcie nie musi oznaczać końca działania leku.</div>
+</section>
+<section id="history" class="hidden">
+<div class="card"><div class="row"><h2>Zapisane dni</h2><button class="secondary" id="exportCsv">Eksport CSV</button></div><div id="historyList" class="muted">Brak zapisanych obserwacji.</div></div>
+<div class="card"><h2>Kopia danych</h2><p class="muted">Pobierz plik JSON, aby zachować kopię lub przenieść dane na inne urządzenie.</p><button class="secondary" id="exportJson">Eksportuj kopię JSON</button></div>
+</section>
+<section id="stats" class="hidden">
+<div class="card"><h2>Podsumowanie obserwacji</h2><div class="statgrid">
+ <div class="stat"><span class="muted">Zapisane dni</span><strong id="daysCount">0</strong></div>
+ <div class="stat"><span class="muted">Średni czas działania</span><strong id="avgDuration">—</strong></div>
+ <div class="stat"><span class="muted">Średnio do słabnięcia</span><strong id="avgWane">—</strong></div>
+ <div class="stat"><span class="muted">Średnio słabnięcie–koniec</span><strong id="avgTail">—</strong></div>
+ </div><p class="muted">Średnie liczone są tylko z dni, w których zapisano odpowiednie zdarzenia.</p></div>
+</section>
+<footer>Wersja 1.0 • Dane pozostają lokalnie w pamięci przeglądarki. Nie odinstalowuj aplikacji ani nie czyść danych przeglądarki bez eksportu kopii.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const labels={start:"Początek działania",peak:"Najsilniejsze działanie",wane:"Zaczyna słabnąć",end:"Koniec odczuwalnego działania"};
+const key=d=>`elvanse-${d}`;
+let currentDate=new Date().toISOString().slice(0,10), data={};
+function loadAll(){try{data=JSON.parse(localStorage.getItem("elvanseTracker")||"{}")}catch(e){data={}}}
+function saveAll(){localStorage.setItem("elvanseTracker",JSON.stringify(data))}
+function day(){return data[currentDate]||(data[currentDate]={date:currentDate,doses:{70:"",20:""},notes:"",events:{"70":{},"20":{}}})}
+function fmt(v){return v||"—"}
+function mins(a,b){if(!a||!b)return null;let [ah,am]=a.split(":").map(Number),[bh,bm]=b.split(":").map(Number);let n=bh*60+bm-(ah*60+am);if(n<0)n+=1440;return n}
+function human(n){if(n==null)return"—";return `${Math.floor(n/60)} h ${n%60} min`}
+function timeNow(){return new Date().toTimeString().slice(0,5)}
+function render(){
+ $("todayDate").textContent=new Date(currentDate+"T12:00:00").toLocaleDateString("pl-PL",{day:"numeric",month:"short",year:"numeric"});
+ let d=day();$("dose70").value=d.doses[70]||"";$("dose20").value=d.doses[20]||"";$("mood").value=d.notes||"";
+ renderEvents();renderHistory();renderStats();
+}
+function renderEvents(){
+ let d=day(),dose=$("whichDose").value,e=d.events[dose]||{};
+ $("eventList").innerHTML=Object.keys(labels).map(k=>`<div class="eventitem"><span>${labels[k]}</span><strong>${fmt(e[k])}</strong></div>`).join("");
+ $("duration").textContent=human(mins(e.start,e.end));
+ $("waneDuration").textContent=human(mins(e.wane,e.end));
+ let total=mins(e.start,e.end),rem=$("reminder");
+ if(total!=null&&e.start){let [h,m]=e.start.split(":").map(Number),target=(h*60+m+total-45+1440)%1440;rem.textContent=`Orientacyjny punkt 45 min przed zaobserwowanym końcem: ${String(Math.floor(target/60)).padStart(2,"0")}:${String(target%60).padStart(2,"0")}. To wyłącznie wyliczenie z dziennika, nie instrukcja dawkowania.`}
+ else rem.textContent="Zapisz początek i koniec działania, aby zobaczyć orientacyjny punkt 45 minut przed zaobserwowanym końcem.";
+}
+function renderHistory(){
+ let arr=Object.values(data).sort((a,b)=>b.date.localeCompare(a.date));
+ $("historyList").innerHTML=arr.length?arr.map(d=>{
+ let bits=["70","20"].map(x=>{let e=d.events[x]||{};return `<div class="muted">${x} mg: dawka ${d.doses[x]||"—"} · początek ${e.start||"—"} · słabnięcie ${e.wane||"—"} · koniec ${e.end||"—"} · czas ${human(mins(e.start,e.end))}</div>`}).join("");
+ return `<div class="historyitem"><div class="row"><strong>${new Date(d.date+"T12:00:00").toLocaleDateString("pl-PL")}</strong><button class="danger" data-delete="${d.date}">Usuń</button></div>${bits}${d.notes?`<p class="muted">${escapeHtml(d.notes)}</p>`:""}</div>`
+ }).join(""):'Brak zapisanych obserwacji.';
+ document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{if(confirm("Usunąć zapis z tego dnia?")){delete data[b.dataset.delete];saveAll();render()}});
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function avg(vals){let a=vals.filter(x=>x!=null);return a.length?human(Math.round(a.reduce((x,y)=>x+y,0)/a.length)):"—"}
+function renderStats(){
+ let arr=Object.values(data),dur=[],wane=[],tail=[];
+ arr.forEach(d=>["70","20"].forEach(x=>{let e=d.events[x]||{};dur.push(mins(e.start,e.end));wane.push(mins(e.start,e.wane));tail.push(mins(e.wane,e.end))}));
+ $("daysCount").textContent=arr.length;$("avgDuration").textContent=avg(dur);$("avgWane").textContent=avg(wane);$("avgTail").textContent=avg(tail);
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));["today","history","stats"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab));render()});
+$("startDay").onclick=()=>{let d=day();d.doses[70]=$("dose70").value;d.doses[20]=$("dose20").value;d.notes=$("mood").value;saveAll();render();alert("Zapisano obserwacje.")};
+document.querySelectorAll("[data-event]").forEach(b=>b.onclick=()=>{let d=day(),dose=$("whichDose").value;d.events[dose][b.dataset.event]=timeNow();saveAll();renderEvents()});
+$("whichDose").onchange=renderEvents;
+function download(name,content,type){let a=document.createElement("a"),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$("exportJson").onclick=()=>download("tracker-leku-kopia.json",JSON.stringify(data,null,2),"application/json");
+$("exportCsv").onclick=()=>{let rows=[["Data","Dawka mg","Godzina dawki","Początek","Szczyt","Słabnięcie","Koniec","Czas działania min","Uwagi"]];Object.values(data).sort((a,b)=>a.date.localeCompare(b.date)).forEach(d=>["70","20"].forEach(x=>{let e=d.events[x]||{};rows.push([d.date,x,d.doses[x]||"",e.start||"",e.peak||"",e.wane||"",e.end||"",mins(e.start,e.end)??"",d.notes||""])}));let csv="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\n");download("tracker-leku.csv",csv,"text/csv;charset=utf-8")};
+
+let reminderTimer=null,lastReminderAt=Date.now();
+function reminderPrefs(){try{return JSON.parse(localStorage.getItem("elvanseReminderPrefs")||'{"enabled":false,"interval":60}')}catch(e){return {enabled:false,interval:60}}}
+function saveReminderPrefs(p){localStorage.setItem("elvanseReminderPrefs",JSON.stringify(p))}
+function updateReminderStatus(){
+ const p=reminderPrefs();
+ $("reminderEnabled").checked=p.enabled;
+ $("reminderInterval").value=String(p.interval||60);
+ let permission=("Notification" in window)?Notification.permission:"niedostępne";
+ $("reminderStatus").textContent=p.enabled?`Przypomnienia włączone: co ${p.interval} min. Zgoda na powiadomienia: ${permission}. Pozostaw tracker otwarty.`:"Przypomnienia wyłączone.";
+}
+function stopReminderTimer(){if(reminderTimer){clearInterval(reminderTimer);reminderTimer=null}}
+function startReminderTimer(){
+ stopReminderTimer();const p=reminderPrefs();lastReminderAt=Date.now();
+ if(!p.enabled)return;
+ reminderTimer=setInterval(()=>{
+  const pref=reminderPrefs();if(!pref.enabled){stopReminderTimer();return}
+  const interval=(Number(pref.interval)||60)*60000;
+  if(Date.now()-lastReminderAt>=interval){
+   lastReminderAt=Date.now();
+   const title="Czas uzupełnić tracker";
+   const body="Zapisz, jak działa lek i jak się teraz czujesz.";
+   if("Notification" in window && Notification.permission==="granted"){
+    try{new Notification(title,{body,tag:"elvanse-hourly-reminder"})}catch(e){if(document.visibilityState==="visible")alert(title+"\\n"+body)}
+   } else if(document.visibilityState==="visible"){alert(title+"\\n"+body)}
+  }
+ },15000);
+}
+$("reminderEnabled").onchange=()=>{
+ let p=reminderPrefs();p.enabled=$("reminderEnabled").checked;p.interval=Number($("reminderInterval").value);
+ saveReminderPrefs(p);updateReminderStatus();startReminderTimer();
+};
+$("reminderInterval").onchange=()=>{
+ let p=reminderPrefs();p.interval=Number($("reminderInterval").value);
+ saveReminderPrefs(p);updateReminderStatus();startReminderTimer();
+};
+$("enableNotifications").onclick=async()=>{
+ if(!("Notification" in window)){alert("Ta przeglądarka nie obsługuje powiadomień. Przypomnienia będą widoczne tylko, gdy tracker jest otwarty.");return}
+ try{
+  const result=await Notification.requestPermission();
+  updateReminderStatus();
+  if(result==="granted"){alert("Powiadomienia są dozwolone na tym urządzeniu.");}
+  else{alert("Powiadomienia nie zostały dozwolone. Możesz nadal korzystać z przypomnień w otwartym trackerze.");}
+ }catch(e){alert("Nie udało się poprosić o zgodę na powiadomienia.");}
+};
+
+loadAll();render();
+updateReminderStatus();startReminderTimer();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body></html>
